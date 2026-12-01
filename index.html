@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>かんかんの東京遠征1ヶ月チャレンジ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'M PLUS Rounded+1c', sans-serif;
+      background: linear-gradient(160deg, #eff6ff 0%, #dbeafe 50%, #e0e7ff 100%);
+      color: #1e293b;
+      user-select: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes diceShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-16deg) scale(1.08); }
+      40% { transform: rotate(16deg) scale(1.08); }
+      60% { transform: rotate(-10deg) scale(1.04); }
+      80% { transform: rotate(10deg) scale(1.04); }
+    }
+
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2px); }
+    }
+
+    .pop-in {
+      animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .dice-rolling {
+      animation: diceShake 0.4s ease-in-out;
+    }
+
+    .char-idle {
+      animation: floatBob 2.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center">
+
+  <!-- スマホ1画面フィットコンテナ -->
+  <main id="app-container" class="w-full max-w-[440px] h-[100dvh] flex flex-col justify-between px-3 py-2.5 gap-2">
+
+    <!-- ① 上部ステータスバー -->
+    <header class="bg-white/95 backdrop-blur rounded-2xl px-3 py-2 shadow-sm border border-blue-100 shrink-0">
+      <div class="flex items-center justify-between gap-1 text-xs font-extrabold">
+        <div class="flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-lg text-slate-700">
+          <span>📅</span>
+          <span id="stat-turn">1日目</span>
+        </div>
+        <div class="flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-lg text-blue-700 border border-blue-200">
+          <span>📍</span>
+          <span id="stat-pos">0 / 100マス</span>
+        </div>
+        <div id="money-badge" class="flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-lg text-amber-800 border border-amber-200 transition-colors">
+          <span>💰</span>
+          <span id="stat-money" class="text-sm font-black">20,000円</span>
+        </div>
+      </div>
+
+      <!-- 進捗バー＆目標インジケーター -->
+      <div class="mt-1.5 flex items-center gap-2">
+        <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div class="text-[10px] font-bold text-slate-500 shrink-0 flex items-center gap-1.5">
+          <span>目標:4万円</span>
+          <span id="bus-status-pill" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-extrabold">バス未購入</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ② キャラ＆セリフエリア（横並びコンパクト） -->
+    <section class="bg-white/95 rounded-2xl p-2.5 shadow-sm border border-blue-100 flex items-center gap-2.5 shrink-0">
+      <!-- 主人公「かんかん」SVG（23歳・170cm・営業マン7:3分け・青パーカー・黒ズボン） -->
+      <div class="w-[74px] h-[82px] rounded-xl bg-gradient-to-b from-sky-100 to-blue-200 border border-blue-200 flex items-end justify-center overflow-hidden shrink-0 relative">
+        <div id="char-avatar" class="w-full h-full flex items-end justify-center char-idle"></div>
+      </div>
+
+      <!-- 右側：名前・状態バッジ・吹き出しセリフ -->
+      <div class="flex-1 min-w-0 flex flex-col justify-center">
+        <div class="flex items-center justify-between gap-1 mb-1">
+          <span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">かんかん (23)</span>
+          <span id="debuff-badge" class="hidden text-[10px] font-extrabold text-purple-700 bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-full">
+            😢 悲しみ(あと3T:1~3)
+          </span>
+        </div>
+        <div class="relative bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 min-h-[52px] flex items-center">
+          <p id="char-speech" class="text-[13px] leading-snug font-extrabold text-slate-800 break-words">
+            「1ヶ月で4万円＋バス代を貯めて、絶対東京の推しに会いに行くぞ！」
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ メインステージ（止まったマス表示・イベント説明・結果金額・選択肢） -->
+    <section id="event-stage" class="flex-1 min-h-0 bg-white rounded-2xl p-3 shadow-md border-2 border-blue-100 flex flex-col justify-between overflow-hidden relative">
+      <!-- 上段：マスタグ＆出目表示 -->
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <span id="stage-tag" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
+          START
+        </span>
+        <span id="last-roll-display" class="text-xs font-extrabold text-slate-500">
+          初期資金: 20,000円
+        </span>
+      </div>
+
+      <!-- 中段：特大タイトル（○○マスに止まった！）＋説明＋結果金額 -->
+      <div class="my-auto flex flex-col items-center text-center px-1">
+        <h1 id="stage-title" class="text-[21px] leading-tight font-black text-slate-900 tracking-tight">
+          東京遠征チャレンジ開始！
+        </h1>
+
+        <p id="stage-desc" class="mt-1.5 text-xs leading-relaxed font-bold text-slate-600">
+          下の「サイコロを振る」を押してスタートしよう！<br>高速バスは右下のボタンからいつでも買えるぞ。
+        </p>
+
+        <!-- 金額結果・判定結果の強調バッジ -->
+        <div id="stage-result-box" class="hidden mt-2 px-4 py-1.5 rounded-xl font-black text-xl tracking-wide shadow-sm">
+          +5,000円
+        </div>
+      </div>
+
+      <!-- 下段：イベント内のアクション選択肢（パチンコ・ショップ・競馬・イベント用サイコロなど） -->
+      <div id="stage-actions" class="w-full shrink-0 flex flex-col gap-1.5">
+        <!-- 動的ボタン生成エリア -->
+      </div>
+    </section>
+
+    <!-- ④ 下部操作エリア（特殊サイコロチップ ＋ サイコロを振る＆バス購入横並び） -->
+    <footer class="shrink-0 flex flex-col gap-1.5">
+      <!-- 移動用 特殊サイコロ選択バー（所持時のみ表示） -->
+      <div id="move-special-bar" class="hidden bg-white/90 rounded-xl px-2.5 py-1.5 border border-indigo-100 flex items-center justify-between gap-1.5">
+        <span class="text-[11px] font-extrabold text-indigo-800 shrink-0">🎲 特殊で移動:</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-move-low" onclick="rollMove('low')" class="text-[11px] font-extrabold bg-cyan-500 hover:bg-cyan-600 active:scale-95 text-white px-2.5 py-1 rounded-lg shadow-sm transition">
+            1~3サイコロ (<span id="count-low-move">0</span>)
+          </button>
+          <button id="btn-move-high" onclick="rollMove('high')" class="text-[11px] font-extrabold bg-orange-500 hover:bg-orange-600 active:scale-95 text-white px-2.5 py-1 rounded-lg shadow-sm transition">
+            4~6サイコロ (<span id="count-high-move">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- メイン操作ボタン横並び（左：サイコロを振る / 右：高速バス購入） -->
+      <div class="grid grid-cols-12 gap-2 h-[62px]">
+        <!-- 左7列：サイコロを振る -->
+        <button id="btn-roll-normal" onclick="rollMove('normal')" class="col-span-7 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none text-white rounded-2xl shadow-md flex items-center justify-center gap-2 px-3 transition">
+          <span id="dice-icon" class="text-2xl">🎲</span>
+          <div class="text-left leading-tight">
+            <div class="text-base font-black">サイコロを振る</div>
+            <div id="roll-subtext" class="text-[10px] font-bold text-blue-100">1〜6の通常出目</div>
+          </div>
+        </button>
+
+        <!-- 右5列：高速バス購入ボタン -->
+        <button id="btn-buy-bus" onclick="buyBus()" class="col-span-5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none text-white rounded-2xl shadow-md flex flex-col items-center justify-center px-2 text-center transition border border-emerald-400">
+          <div class="text-[11px] font-extrabold flex items-center gap-1">
+            <span>🚌</span>
+            <span id="bus-btn-label">バス購入</span>
+          </div>
+          <div id="bus-btn-price" class="text-sm font-black mt-0.5">5,000円</div>
+        </button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- リザルト画面モーダル -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-[400px] bg-white rounded-3xl p-4 shadow-2xl border-2 border-blue-200 flex flex-col gap-3 pop-in max-h-[95dvh] overflow-y-auto">
+      <!-- 勝敗ヘッダー -->
+      <div class="text-center">
+        <span id="res-badge" class="inline-block text-xs font-black px-3 py-1 rounded-full bg-amber-100 text-amber-800 mb-1">
+          CHALLENGE CLEAR!
+        </span>
+        <h2 id="res-title" class="text-xl font-black text-slate-900 leading-snug">
+          祝・東京遠征決定！
+        </h2>
+        <p id="res-subtitle" class="text-xs font-bold text-slate-600 mt-0.5">
+          推しに会いに行く準備が整った！
+        </p>
+      </div>
+
+      <!-- キャラ＆称号 -->
+      <div class="bg-blue-50 rounded-2xl p-2.5 flex items-center gap-3 border border-blue-100">
+        <div id="res-avatar" class="w-16 h-16 rounded-xl bg-white border border-blue-200 flex items-end justify-center overflow-hidden shrink-0"></div>
+        <div class="min-w-0">
+          <div class="text-[10px] font-extrabold text-blue-600">今回の称号</div>
+          <div id="res-rank-title" class="text-base font-black text-slate-900 truncate">
+            堅実な遠征チャレンジャー
+          </div>
+          <p id="res-comment" class="text-[11px] font-bold text-slate-600 mt-0.5 leading-tight">
+            「よっしゃ！東京で最高の思い出作るぞ！」
+          </p>
+        </div>
+      </div>
+
+      <!-- 戦績グリッド -->
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <div class="text-[10px] font-bold text-slate-500">最終所持金</div>
+          <div id="res-money" class="text-base font-black text-slate-900 mt-0.5">42,000円</div>
+        </div>
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <div class="text-[10px] font-bold text-slate-500">経過日数 / 到達マス</div>
+          <div id="res-turns" class="text-base font-black text-slate-900 mt-0.5">28日目 (100マス)</div>
+        </div>
+        <div class="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200">
+          <div class="text-[10px] font-bold text-emerald-700">最大プラス収支</div>
+          <div id="res-max-gain" class="text-xs font-black text-emerald-900 mt-0.5 truncate">なし</div>
+        </div>
+        <div class="bg-rose-50/70 p-2.5 rounded-xl border border-rose-200">
+          <div class="text-[10px] font-bold text-rose-700">最大マイナス出費</div>
+          <div id="res-max-loss" class="text-xs font-black text-rose-900 mt-0.5 truncate">なし</div>
+        </div>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="flex flex-col gap-2 mt-1">
+        <button id="btn-copy-result" onclick="copyResultText()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-[0.98] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+          <span>📋</span>
+          <span id="copy-btn-text">戦績をコピーしてシェア</span>
+        </button>
+        <button onclick="initGame()" class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.98] text-white font-black text-sm shadow-md transition">
+          🔄 もう1回チャレンジする
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. 主人公「かんかん」SVGイラスト生成
+    // 23歳・170cm・営業マン系7:3分け・青パーカー・黒ズボン
+    // ==============================
+    function getKankanSVG(mood = 'normal') {
+      const skin = '#fde6d8';
+      const hair = '#1e293b';
+      const hoodie = '#2563eb';
+      const hoodieDark = '#1d4ed8';
+      const pants = '#111827';
+
+      let eyes = '';
+      let mouth = '';
+      let brows = '';
+      let sweat = '';
+      let aura = '';
+
+      if (mood === 'happy') {
+        brows = `<path d="M35 33 Q40 29 45 33" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                 <path d="M55 33 Q60 29 65 33" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+        eyes = `<path d="M36 40 Q40 35 44 40" stroke="${hair}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                <path d="M56 40 Q60 35 64 40" stroke="${hair}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+        mouth = `<path d="M43 49 Q50 58 57 49 Z" fill="#ef4444" stroke="${hair}" stroke-width="1.8"/>`;
+        aura = `<text x="14" y="25" font-size="13">✨</text><text x="74" y="25" font-size="13">✨</text>`;
+      } else if (mood === 'panic') {
+        brows = `<path d="M35 36 L44 33" stroke="${hair}" stroke-width="2.2" stroke-linecap="round"/>
+                 <path d="M65 36 L56 33" stroke="${hair}" stroke-width="2.2" stroke-linecap="round"/>`;
+        eyes = `<circle cx="40" cy="40" r="3.5" fill="#fff" stroke="${hair}" stroke-width="1.8"/>
+                <circle cx="40" cy="40" r="1.4" fill="${hair}"/>
+                <circle cx="60" cy="40" r="3.5" fill="#fff" stroke="${hair}" stroke-width="1.8"/>
+                <circle cx="60" cy="40" r="1.4" fill="${hair}"/>`;
+        mouth = `<path d="M43 52 Q46.5 48 50 52 Q53.5 48 57 52" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+        sweat = `<path d="M71 33 Q74 39 71 42 Q68 39 71 33 Z" fill="#38bdf8"/>`;
+      } else if (mood === 'sad') {
+        brows = `<path d="M35 36 L44 33" stroke="${hair}" stroke-width="2.2" stroke-linecap="round"/>
+                 <path d="M65 36 L56 33" stroke="${hair}" stroke-width="2.2" stroke-linecap="round"/>`;
+        eyes = `<line x1="36" y1="41" x2="44" y2="41" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>
+                <line x1="56" y1="41" x2="64" y2="41" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`;
+        mouth = `<path d="M44 53 Q50 48 56 53" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+        aura = `<line x1="22" y1="16" x2="22" y2="30" stroke="#6366f1" stroke-width="2"/>
+                <line x1="27" y1="14" x2="27" y2="28" stroke="#6366f1" stroke-width="2"/>
+                <line x1="75" y1="16" x2="75" y2="30" stroke="#6366f1" stroke-width="2"/>`;
+      } else if (mood === 'gameover') {
+        eyes = `<line x1="37" y1="37" x2="43" y2="43" stroke="${hair}" stroke-width="2.2"/>
+                <line x1="43" y1="37" x2="37" y2="43" stroke="${hair}" stroke-width="2.2"/>
+                <line x1="57" y1="37" x2="63" y2="43" stroke="${hair}" stroke-width="2.2"/>
+                <line x1="63" y1="37" x2="57" y2="43" stroke="${hair}" stroke-width="2.2"/>`;
+        mouth = `<ellipse cx="50" cy="52" rx="4" ry="3" fill="${hair}"/>`;
+      } else {
+        brows = `<path d="M35 34 Q40 32 44 34" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>
+                 <path d="M56 34 Q60 32 65 34" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+        eyes = `<circle cx="40" cy="40" r="2.6" fill="${hair}"/>
+                <circle cx="60" cy="40" r="2.6" fill="${hair}"/>`;
+        mouth = `<path d="M44 50 Q50 54 56 50" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+      }
+
+      return `
+        <svg viewBox="0 0 100 112" class="w-full h-full">
+          ${aura}
+          <!-- 黒ズボン（腰〜脚上部） -->
+          <rect x="33" y="92" width="34" height="20" rx="3" fill="${pants}"/>
+          <line x1="50" y1="96" x2="50" y2="112" stroke="#374151" stroke-width="1.5"/>
+          <!-- 青パーカー胴体 -->
+          <path d="M24 94 L27 68 Q30 61 40 60 L60 60 Q70 61 73 68 L76 94 Z" fill="${hoodie}"/>
+          <!-- パーカーフード襟元＆紐 -->
+          <path d="M38 60 Q50 70 62 60" fill="${hoodieDark}"/>
+          <line x1="45" y1="64" x2="45" y2="77" stroke="#eff6ff" stroke-width="2" stroke-linecap="round"/>
+          <line x1="55" y1="64" x2="55" y2="77" stroke="#eff6ff" stroke-width="2" stroke-linecap="round"/>
+          <!-- パーカーポケット -->
+          <path d="M36 82 L64 82 L67 93 L33 93 Z" fill="${hoodieDark}"/>
+          <!-- 首 -->
+          <rect x="44" y="53" width="12" height="9" rx="3" fill="${skin}"/>
+          <!-- 耳 -->
+          <circle cx="29" cy="41" r="4" fill="${skin}"/>
+          <circle cx="71" cy="41" r="4" fill="${skin}"/>
+          <!-- 輪郭 -->
+          <path d="M30 33 Q30 57 50 58 Q70 57 70 33 Q70 18 50 18 Q30 18 30 33 Z" fill="${skin}"/>
+          <!-- 営業マン風 7:3分けヘアスタイル -->
+          <path d="M28 36 C27 20, 38 12, 53 13 C66 13, 73 21, 72 36 C71 28, 67 24, 62 23 C54 21, 44 24, 38 28 C34 25, 31 28, 28 36 Z" fill="${hair}"/>
+          <!-- 7:3分け目ライン -->
+          <path d="M39 15 L37 26" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+          ${brows}
+          ${eyes}
+          ${mouth}
+          ${sweat}
+        </svg>
+      `;
+    }
+
+    // ==============================
+    // 2. ゲーム状態管理変数
+    // ==============================
+    const TOTAL_SQUARES = 100;
+    const GOAL_MONEY = 40000;
+
+    let state = {
+      pos: 0,
+      turn: 0,
+      money: 20000,
+      busBought: false,
+      debuffTurns: 0,
+      diceLow: 0,   // 1,2,3サイコロ所持数
+      diceHigh: 0,  // 4,5,6サイコロ所持数
+      board: [],
+      isBusy: false,
+      isGameOver: false,
+      maxGain: { amount: 0, label: 'なし' },
+      maxLoss: { amount: 0, label: 'なし' }
+    };
+
+    // マス定義（計100マス）
+    const SQUARE_TYPES = {
+      none:     { name: 'なにもないマス', tag: '休息', color: 'bg-slate-100 text-slate-600' },
+      parttime: { name: '短期バイトマス', tag: '労働・判定', color: 'bg-sky-100 text-sky-700' },
+      pachinko: { name: 'パチンコマス', tag: '勝負・選択', color: 'bg-rose-100 text-rose-700' },
+      shop:     { name: 'ショップマス', tag: 'アイテム購入', color: 'bg-indigo-100 text-indigo-700' },
+      college:  { name: '大学マス', tag: '交渉・判定', color: 'bg-purple-100 text-purple-700' },
+      late:     { name: '遅刻マス', tag: 'ピンチ・判定', color: 'bg-amber-100 text-amber-800' },
+      keiba:    { name: '競馬マス', tag: 'モロウ=コハル', color: 'bg-emerald-100 text-emerald-700' },
+      sns:      { name: 'SNSマス', tag: '拡散・判定', color: 'bg-pink-100 text-pink-700' },
+      stream:   { name: '配信課金マス', tag: '推し活出費', color: 'bg-red-100 text-red-700' },
+      ramen:    { name: 'ドカ食いマス', tag: '日常出費', color: 'bg-orange-100 text-orange-700' },
+      junior:   { name: '後輩と飯マス', tag: '先輩の宿命', color: 'bg-amber-100 text-amber-800' }
+    };
+
+    function createShuffledBoard() {
+      const deck = [];
+      const pushMany = (type, count) => {
+        for (let i = 0; i < count; i++) deck.push(type);
+      };
+      // 指定の100マス配分
+      pushMany('none', 21);
+      pushMany('parttime', 10);
+      pushMany('pachinko', 10);
+      pushMany('shop', 10);
+      pushMany('college', 10);
+      pushMany('late', 10);
+      pushMany('keiba', 10);
+      pushMany('sns', 10);
+      pushMany('stream', 3);
+      pushMany('ramen', 3);
+      pushMany('junior', 3);
+
+      // フィッシャー–イェーツシャッフル
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    // ==============================
+    // 3. 初期化＆UI更新
+    // ==============================
+    function initGame() {
+      state = {
+        pos: 0,
+        turn: 0,
+        money: 20000,
+        busBought: false,
+        debuffTurns: 0,
+        diceLow: 0,
+        diceHigh: 0,
+        board: createShuffledBoard(),
+        isBusy: false,
+        isGameOver: false,
+        maxGain: { amount: 0, label: 'なし' },
+        maxLoss: { amount: 0, label: 'なし' }
+      };
+
+      document.getElementById('result-modal').classList.add('hidden');
+      setCharacter('normal', '「1ヶ月で4万円＋バス代を貯めて、絶対東京の推しに会いに行くぞ！」');
+      setStageDisplay({
+        tag: 'START',
+        tagClass: 'bg-blue-100 text-blue-700',
+        rollInfo: '初期資金: 20,000円',
+        title: '東京遠征チャレンジ開始！',
+        desc: '下の「サイコロを振る」を押してスタートしよう！<br>高速バスは右下のボタンからいつでも買えるぞ。',
+        resultText: null,
+        actionsHTML: ''
+      });
+      updateHUD();
+    }
+
+    function getBusPrice() {
+      if (state.pos >= TOTAL_SQUARES) return 12000;
+      const tier = Math.floor(state.pos / 10);
+      return 5000 + tier * 500;
+    }
+
+    function updateHUD() {
+      document.getElementById('stat-turn').textContent = `${state.turn}日目`;
+      document.getElementById('stat-pos').textContent = `${Math.min(state.pos, 100)} / 100マス`;
+      document.getElementById('stat-money').textContent = `${state.money.toLocaleString()}円`;
+
+      const moneyBadge = document.getElementById('money-badge');
+      if (state.money >= GOAL_MONEY) {
+        moneyBadge.className = 'flex items-center gap-1 bg-emerald-100 px-2.5 py-1 rounded-lg text-emerald-800 border border-emerald-300';
+      } else if (state.money <= 5000) {
+        moneyBadge.className = 'flex items-center gap-1 bg-rose-100 px-2.5 py-1 rounded-lg text-rose-800 border border-rose-300';
+      } else {
+        moneyBadge.className = 'flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-lg text-amber-800 border border-amber-200';
+      }
+
+      const pct = Math.min((state.pos / TOTAL_SQUARES) * 100, 100);
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      // バス状態
+      const busPill = document.getElementById('bus-status-pill');
+      const busBtn = document.getElementById('btn-buy-bus');
+      const busLabel = document.getElementById('bus-btn-label');
+      const busPriceEl = document.getElementById('bus-btn-price');
+      const currentBusPrice = getBusPrice();
+
+      if (state.busBought) {
+        busPill.textContent = 'バス確保済✓';
+        busPill.className = 'px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-extrabold';
+        busBtn.disabled = true;
+        busBtn.className = 'col-span-5 bg-slate-300 text-slate-600 rounded-2xl flex flex-col items-center justify-center px-2 text-center';
+        busLabel.textContent = '購入済み';
+        busPriceEl.textContent = '確保完了✓';
+      } else {
+        busPill.textContent = 'バス未購入';
+        busPill.className = 'px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-extrabold';
+        busLabel.textContent = 'バス購入';
+        busPriceEl.textContent = `${currentBusPrice.toLocaleString()}円`;
+        const canAffordBus = state.money >= currentBusPrice && !state.isGameOver;
+        busBtn.disabled = !canAffordBus;
+        busBtn.className = canAffordBus
+          ? 'col-span-5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl shadow-md flex flex-col items-center justify-center px-2 text-center transition border border-emerald-400'
+          : 'col-span-5 bg-slate-300 text-slate-500 rounded-2xl flex flex-col items-center justify-center px-2 text-center opacity-70';
+      }
+
+      // デバフ表示
+      const debuffBadge = document.getElementById('debuff-badge');
+      const rollSubtext = document.getElementById('roll-subtext');
+      if (state.debuffTurns > 0) {
+        debuffBadge.classList.remove('hidden');
+        debuffBadge.textContent = `😢 悲しみ(あと${state.debuffTurns}T:1~3)`;
+        rollSubtext.textContent = '悲しみ中…1〜3のみ';
+      } else {
+        debuffBadge.classList.add('hidden');
+        rollSubtext.textContent = '1〜6の通常出目';
+      }
+
+      // 移動用特殊サイコロバー
+      const moveSpecialBar = document.getElementById('move-special-bar');
+      const totalSpecial = state.diceLow + state.diceHigh;
+      if (totalSpecial > 0 && !state.isBusy && !state.isGameOver) {
+        moveSpecialBar.classList.remove('hidden');
+        document.getElementById('count-low-move').textContent = state.diceLow;
+        document.getElementById('count-high-move').textContent = state.diceHigh;
+        document.getElementById('btn-move-low').disabled = state.diceLow <= 0;
+        document.getElementById('btn-move-high').disabled = state.diceHigh <= 0;
+      } else {
+        moveSpecialBar.classList.add('hidden');
+      }
+
+      // メインサイコロボタン有効/無効
+      document.getElementById('btn-roll-normal').disabled = state.isBusy || state.isGameOver;
+    }
+
+    function setCharacter(mood, speech) {
+      document.getElementById('char-avatar').innerHTML = getKankanSVG(mood);
+      const speechEl = document.getElementById('char-speech');
+      speechEl.textContent = speech;
+      speechEl.classList.remove('pop-in');
+      void speechEl.offsetWidth;
+      speechEl.classList.add('pop-in');
+    }
+
+    function setStageDisplay({ tag, tagClass, rollInfo, title, desc, resultText, resultType = 'neutral', actionsHTML = '' }) {
+      const tagEl = document.getElementById('stage-tag');
+      tagEl.textContent = tag;
+      tagEl.className = `text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${tagClass}`;
+
+      document.getElementById('last-roll-display').textContent = rollInfo;
+
+      const titleEl = document.getElementById('stage-title');
+      titleEl.textContent = title;
+      titleEl.classList.remove('pop-in');
+      void titleEl.offsetWidth;
+      titleEl.classList.add('pop-in');
+
+      document.getElementById('stage-desc').innerHTML = desc;
+
+      const resBox = document.getElementById('stage-result-box');
+      if (resultText) {
+        resBox.classList.remove('hidden');
+        resBox.textContent = resultText;
+        if (resultType === 'plus') {
+          resBox.className = 'mt-2 px-4 py-1.5 rounded-xl font-black text-xl tracking-wide shadow-sm bg-emerald-100 text-emerald-800 border border-emerald-300 pop-in';
+        } else if (resultType === 'minus') {
+          resBox.className = 'mt-2 px-4 py-1.5 rounded-xl font-black text-xl tracking-wide shadow-sm bg-rose-100 text-rose-800 border border-rose-300 pop-in';
+        } else {
+          resBox.className = 'mt-2 px-4 py-1.5 rounded-xl font-black text-xl tracking-wide shadow-sm bg-slate-100 text-slate-700 border border-slate-300 pop-in';
+        }
+      } else {
+        resBox.classList.add('hidden');
+      }
+
+      document.getElementById('stage-actions').innerHTML = actionsHTML;
+    }
+
+    // ==============================
+    // 4. 資金変動＆戦績記録
+    // ==============================
+    function changeMoney(delta, reasonLabel) {
+      state.money = Math.max(0, state.money + delta);
+      if (delta > 0 && delta > state.maxGain.amount) {
+        state.maxGain = { amount: delta, label: `${reasonLabel} (+${delta.toLocaleString()}円)` };
+      }
+      if (delta < 0 && Math.abs(delta) > state.maxLoss.amount) {
+        state.maxLoss = { amount: Math.abs(delta), label: `${reasonLabel} (${delta.toLocaleString()}円)` };
+      }
+      updateHUD();
+
+      if (state.money <= 0) {
+        state.isGameOver = true;
+        setTimeout(() => showResult('bankrupt'), 950);
+        return true;
+      }
+      return false;
+    }
+
+    // ==============================
+    // 5. 高速バス随時購入
+    // ==============================
+    function buyBus() {
+      if (state.busBought || state.isGameOver) return;
+      const price = getBusPrice();
+      if (state.money < price) return;
+
+      state.busBought = true;
+      const dead = changeMoney(-price, '高速バス予約');
+      setCharacter('happy', `「高速バスチケット確保！！（-${price.toLocaleString()}円）あとは4万円貯めるだけ！」`);
+      updateHUD();
+
+      // もしゴール到達後の駆け込み購入だった場合はクリア判定へ
+      if (!dead && state.pos >= TOTAL_SQUARES) {
+        setTimeout(() => evaluateGoal(), 600);
+      }
+    }
+
+    // ==============================
+    // 6. サイコロ出目計算＆移動処理
+    // ==============================
+    function rollDie(mode = 'normal') {
+      if (mode === 'low') {
+        return Math.floor(Math.random() * 3) + 1; // 1,2,3
+      }
+      if (mode === 'high') {
+        return Math.floor(Math.random() * 3) + 4; // 4,5,6
+      }
+      if (state.debuffTurns > 0) {
+        return Math.floor(Math.random() * 3) + 1; // 悲しみデバフ中は1~3
+      }
+      return Math.floor(Math.random() * 6) + 1;   // 通常1~6
+    }
+
+    function rollMove(mode = 'normal') {
+      if (state.isBusy || state.isGameOver) return;
+
+      if (mode === 'low') {
+        if (state.diceLow <= 0) return;
+        state.diceLow--;
+      } else if (mode === 'high') {
+        if (state.diceHigh <= 0) return;
+        state.diceHigh--;
+      }
+
+      const diceIcon = document.getElementById('dice-icon');
+      diceIcon.classList.remove('dice-rolling');
+      void diceIcon.offsetWidth;
+      diceIcon.classList.add('dice-rolling');
+
+      const step = rollDie(mode);
+      state.turn++;
+      state.pos += step;
+
+      // デバフターン経過
+      if (state.debuffTurns > 0) {
+        state.debuffTurns--;
+      }
+
+      updateHUD();
+
+      // 100マス到達（オーバーゴール含む）
+      if (state.pos >= TOTAL_SQUARES) {
+        state.pos = TOTAL_SQUARES;
+        updateHUD();
+        handleGoalArrival(step);
+        return;
+      }
+
+      // 通常マス到着処理
+      const sqType = state.board[state.pos - 1];
+      triggerSquare(sqType, step);
+    }
+
+    // ==============================
+    // 7. マス到着イベント処理
+    // ==============================
+    function triggerSquare(type, movedStep) {
+      const info = SQUARE_TYPES[type];
+      const titleText = `${info.name}に止まった！`;
+      const rollText = `出目「${movedStep}」で ${state.pos}マス目へ`;
+
+      // ① なにもないマス
+      if (type === 'none') {
+        setCharacter('normal', '「今日は特に大きな出費もなし。こういう日が一番大事。」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: 'なにも起きなかった。ひと息ついて次の日へ進もう！',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+        return;
+      }
+
+      // ② サイコロ不要の即時出費マス（ドカ食い・配信課金・後輩と飯）
+      if (type === 'ramen') {
+        setCharacter('panic', '「ラーメンが美味すぎた」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '特製ラーメンに替え玉＆チャーシュー丼まで追加してしまった！',
+          resultText: '-2,000円',
+          resultType: 'minus'
+        });
+        changeMoney(-2000, 'ドカ食いマス');
+        return;
+      }
+
+      if (type === 'stream') {
+        setCharacter('panic', '「気づいたらスパチャとギフト投げてた…推しが尊いから仕方ない！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '推しの深夜配信が盛り上がりすぎてつい課金してしまった！',
+          resultText: '-3,000円',
+          resultType: 'minus'
+        });
+        changeMoney(-3000, '配信課金マス');
+        return;
+      }
+
+      if (type === 'junior') {
+        setCharacter('panic', '「また奢ってしまった」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '大学帰りに後輩とご飯へ。先輩の意地で全額お会計！',
+          resultText: '-4,000円',
+          resultType: 'minus'
+        });
+        changeMoney(-4000, '後輩と飯マス');
+        return;
+      }
+
+      // ③ サイコロ判別・選択が必要なイベントは操作ロック
+      state.isBusy = true;
+      updateHUD();
+
+      // 短期バイトマス
+      if (type === 'parttime') {
+        setCharacter('normal', '「単発バイトの募集発見！今月中に給料が振り込まれればデカい…！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: 'サイコロが<b>奇数(1,3,5)</b>なら +5,000円！<br><b>偶数(2,4,6)</b>だと給料は再来月振込で 0円！',
+          actionsHTML: buildEventDiceButtons('resolveParttime')
+        });
+        return;
+      }
+
+      // 遅刻マス
+      if (type === 'late') {
+        setCharacter('panic', '「バイトに遅刻😭切り抜けられるか！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '走って間に合うか！？<br><b>奇数(1,3,5)</b>でセーフ(0円) / <b>偶数(2,4,6)</b>でタクシー代 -5,000円！',
+          actionsHTML: buildEventDiceButtons('resolveLate')
+        });
+        return;
+      }
+
+      // SNSマス
+      if (type === 'sns') {
+        setCharacter('normal', '「チケット代浮かすぞ〜！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '渾身のポストを投稿！<br><b>偶数(2,4,6)</b>で万バズ +10,000円 / <b>奇数(1,3,5)</b>で 0円！',
+          actionsHTML: buildEventDiceButtons('resolveSNS')
+        });
+        return;
+      }
+
+      // 大学マス
+      if (type === 'college') {
+        setCharacter('normal', '「友達に遠征資金の借金を交渉してみるか…！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '友達にお金を借りる交渉！<b>5, 6</b>が出れば +10,000円！<br>それ以外だと悲しくて3ターン出目が1〜3に制限される！',
+          actionsHTML: buildEventDiceButtons('resolveCollege')
+        });
+        return;
+      }
+
+      // パチンコマス
+      if (type === 'pachinko') {
+        const canPlay = state.money >= 5000;
+        setCharacter('normal', '「ホールの前を通ってしまった…5,000円勝負、打つか？」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '<b>5,000円消費</b>で勝負！<b>1, 2</b>が出れば消費なし＆+10,000円！<br>それ以外は5,000円没収。打たずにスルーも可能。',
+          actionsHTML: `
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="choosePachinko(true)" ${canPlay ? '' : 'disabled'} class="py-2.5 px-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-black text-xs shadow-sm">
+                🎰 打つ (-5,000円)
+              </button>
+              <button onclick="choosePachinko(false)" class="py-2.5 px-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs">
+                🚶 打たない
+              </button>
+            </div>
+          `
+        });
+        return;
+      }
+
+      // ショップマス
+      if (type === 'shop') {
+        const canBuy = state.money >= 5000;
+        setCharacter('normal', '「怪しいショップを発見。5,000円で特殊サイコロが買えるぞ！」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '各<b>5,000円</b>で購入可能（所持上限なし・移動＆判定に使える）。<br>買わずに立ち去ることもできる。',
+          actionsHTML: `
+            <div class="grid grid-cols-2 gap-1.5">
+              <button onclick="buySpecialDice('low')" ${canBuy ? '' : 'disabled'} class="py-2 px-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 disabled:opacity-40 text-white font-black text-[11px]">
+                🎲 1,2,3サイコロ<br><span class="text-[10px] font-bold">5,000円で買う</span>
+              </button>
+              <button onclick="buySpecialDice('high')" ${canBuy ? '' : 'disabled'} class="py-2 px-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-40 text-white font-black text-[11px]">
+                🎲 4,5,6サイコロ<br><span class="text-[10px] font-bold">5,000円で買う</span>
+              </button>
+            </div>
+            <button onclick="skipShop()" class="w-full py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold text-xs">
+              買わないで進む
+            </button>
+          `
+        });
+        return;
+      }
+
+      // 競馬マス（モロウ=コハル）
+      if (type === 'keiba') {
+        const stakes = [3000, 6000, 9000, 12000, 16000];
+        const stakeButtons = stakes.map(amt => {
+          const ok = state.money >= amt;
+          return `<button onclick="chooseKeibaStake(${amt})" ${ok ? '' : 'disabled'} class="py-1.5 px-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-35 text-white font-black text-[11px]">
+            ${(amt / 1000)}千円
+          </button>`;
+        }).join('');
+
+        setCharacter('normal', '「愛馬モロウ=コハルが出走！いくら賭けるか…！？」');
+        setStageDisplay({
+          tag: info.tag,
+          tagClass: info.color,
+          rollInfo: rollText,
+          title: titleText,
+          desc: '<b>モロウ=コハル</b>に賭ける額を選択！<br>出目 <b>1,4→0倍 / 2,5→1倍 / 3→2倍 / 6→3倍</b>',
+          actionsHTML: `
+            <div class="grid grid-cols-5 gap-1">
+              ${stakeButtons}
+            </div>
+            <button onclick="skipKeiba()" class="w-full py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold text-xs">
+              今回は見送る
+            </button>
+          `
+        });
+        return;
+      }
+    }
+
+    // イベント判定用サイコロボタン群（通常 ＋ 特殊サイコロ使用可）
+    function buildEventDiceButtons(handlerName, extraArg = '') {
+      const argSuffix = extraArg !== '' ? `, ${extraArg}` : '';
+      let html = `
+        <button onclick="${handlerName}('normal'${argSuffix})" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-xs shadow-sm">
+          🎲 判定サイコロを振る
+        </button>
+      `;
+
+      if (state.diceLow > 0 || state.diceHigh > 0) {
+        html += `<div class="grid grid-cols-2 gap-1.5">`;
+        if (state.diceLow > 0) {
+          html += `<button onclick="${handlerName}('low'${argSuffix})" class="py-1.5 px-2 rounded-lg bg-cyan-500 hover:bg-cyan-600 text-white font-extrabold text-[11px]">
+            1~3サイコロ使う (${state.diceLow})
+          </button>`;
+        } else {
+          html += `<div></div>`;
+        }
+        if (state.diceHigh > 0) {
+          html += `<button onclick="${handlerName}('high'${argSuffix})" class="py-1.5 px-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-[11px]">
+            4~6サイコロ使う (${state.diceHigh})
+          </button>`;
+        }
+        html += `</div>`;
+      }
+      return html;
+    }
+
+    function consumeEventDice(mode) {
+      if (mode === 'low') state.diceLow--;
+      if (mode === 'high') state.diceHigh--;
+    }
+
+    function finishEvent() {
+      state.isBusy = false;
+      updateHUD();
+    }
+
+    // ==============================
+    // 8. 各イベント判定解決関数
+    // ==============================
+
+    // 短期バイト
+    function resolveParttime(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+      const isOdd = roll % 2 === 1;
+
+      if (isOdd) {
+        setCharacter('happy', '「働いた〜！」');
+        setStageDisplay({
+          tag: '短期バイト結果',
+          tagClass: 'bg-sky-100 text-sky-700',
+          rollInfo: `判定出目:「${roll}」(奇数)`,
+          title: '即払いバイト成功！',
+          desc: '日払いでしっかり遠征資金を稼いだ！',
+          resultText: '+5,000円',
+          resultType: 'plus'
+        });
+        changeMoney(5000, '短期バイト');
+      } else {
+        setCharacter('panic', '「なんと給料は再来月振込！」');
+        setStageDisplay({
+          tag: '短期バイト結果',
+          tagClass: 'bg-slate-200 text-slate-700',
+          rollInfo: `判定出目:「${roll}」(偶数)`,
+          title: '今月の遠征には間に合わず…',
+          desc: '給与規定をよく読んでいなかった…！',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+      }
+      finishEvent();
+    }
+
+    // 遅刻マス
+    function resolveLate(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+      const isOdd = roll % 2 === 1;
+
+      if (isOdd) {
+        setCharacter('happy', '「全力ダッシュでギリギリセーフ！危なかった〜！」');
+        setStageDisplay({
+          tag: '遅刻回避！',
+          tagClass: 'bg-emerald-100 text-emerald-700',
+          rollInfo: `判定出目:「${roll}」(奇数)`,
+          title: 'なんとか間に合った！',
+          desc: '店長にもバレずにタイムカード打刻成功！',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+        finishEvent();
+      } else {
+        setCharacter('panic', '「泣く泣くタクシーを使い-5000円」');
+        setStageDisplay({
+          tag: '遅刻ペナルティ',
+          tagClass: 'bg-rose-100 text-rose-700',
+          rollInfo: `判定出目:「${roll}」(偶数)`,
+          title: '電車が間に合わずタクシー乗車！',
+          desc: 'メーターが上がるたびに心が削られた…。',
+          resultText: '-5,000円',
+          resultType: 'minus'
+        });
+        const dead = changeMoney(-5000, '遅刻タクシー代');
+        if (!dead) finishEvent();
+      }
+    }
+
+    // SNSマス
+    function resolveSNS(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+      const isEven = roll % 2 === 0;
+
+      if (isEven) {
+        setCharacter('happy', '「万バズきたーー！！案件＆チップで遠征費ゲット！！」');
+        setStageDisplay({
+          tag: 'SNS大バズり！',
+          tagClass: 'bg-pink-100 text-pink-700',
+          rollInfo: `判定出目:「${roll}」(偶数)`,
+          title: '通知が止まらない万バズ達成！',
+          desc: '臨時収入が舞い込んでチケット代が一気に浮いた！',
+          resultText: '+10,000円',
+          resultType: 'plus'
+        });
+        changeMoney(10000, 'SNS万バズ');
+      } else {
+        setCharacter('sad', '「いいね3件で終了…。現実はそんなに甘くなかった。」');
+        setStageDisplay({
+          tag: 'SNS結果',
+          tagClass: 'bg-slate-200 text-slate-700',
+          rollInfo: `判定出目:「${roll}」(奇数)`,
+          title: 'タイムラインの海に消えた…',
+          desc: '誰にも拡散されず静かに終了。',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+      }
+      finishEvent();
+    }
+
+    // 大学マス
+    function resolveCollege(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+
+      if (roll === 5 || roll === 6) {
+        setCharacter('happy', '「持つべきは友‼️😁」');
+        setStageDisplay({
+          tag: '交渉大成功！',
+          tagClass: 'bg-purple-100 text-purple-700',
+          rollInfo: `判定出目:「${roll}」`,
+          title: '友達が快く1万円貸してくれた！',
+          desc: '「東京楽しんでこいよ！」と背中を押された！',
+          resultText: '+10,000円',
+          resultType: 'plus'
+        });
+        changeMoney(10000, '大学で借金成功');
+      } else {
+        state.debuffTurns = 3;
+        setCharacter('sad', '「悲しくてしばらくサイコロが3までになった」');
+        setStageDisplay({
+          tag: '交渉失敗…',
+          tagClass: 'bg-indigo-100 text-indigo-800',
+          rollInfo: `判定出目:「${roll}」`,
+          title: '友達にも断られてしまった…',
+          desc: 'ショックで<b>3ターン間、通常サイコロの出目が1〜3に制限</b>される！',
+          resultText: '±0円（3T出目1〜3）',
+          resultType: 'minus'
+        });
+      }
+      finishEvent();
+    }
+
+    // パチンコマス
+    function choosePachinko(play) {
+      if (!play) {
+        setCharacter('normal', '「今日はグッと我慢！遠征資金を守るのも戦略だ。」');
+        setStageDisplay({
+          tag: 'パチンコ回避',
+          tagClass: 'bg-slate-200 text-slate-700',
+          rollInfo: '堅実スルー',
+          title: '打たずに店を通り過ぎた！',
+          desc: '大切な種銭を守り抜いた。',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+        finishEvent();
+        return;
+      }
+
+      setCharacter('normal', '「頼む…1か2が出てくれ…！！」');
+      setStageDisplay({
+        tag: 'パチンコ勝負中！',
+        tagClass: 'bg-rose-100 text-rose-700',
+        rollInfo: '5,000円勝負！',
+        title: '運命のリーチ演出！！',
+        desc: 'サイコロで <b>1 または 2</b> が出れば大当たり（消費なし＆+10,000円）！',
+        actionsHTML: buildEventDiceButtons('resolvePachinko')
+      });
+    }
+
+    function resolvePachinko(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+
+      if (roll === 1 || roll === 2) {
+        setCharacter('happy', '「大当たり激アツ‼️」');
+        setStageDisplay({
+          tag: '大当たり確定！',
+          tagClass: 'bg-rose-100 text-rose-700',
+          rollInfo: `判定出目:「${roll}」`,
+          title: '脳汁全開の確変大当たり！！',
+          desc: '5,000円は消費せず、まるまる1万円獲得！',
+          resultText: '+10,000円',
+          resultType: 'plus'
+        });
+        changeMoney(10000, 'パチンコ大当たり');
+        finishEvent();
+      } else {
+        setCharacter('panic', '「吸われた。次は勝てる」');
+        setStageDisplay({
+          tag: 'ハズレ…',
+          tagClass: 'bg-slate-200 text-slate-700',
+          rollInfo: `判定出目:「${roll}」`,
+          title: 'あっという間に5,000円消滅…',
+          desc: '静かに台を離れて店を出た。',
+          resultText: '-5,000円',
+          resultType: 'minus'
+        });
+        const dead = changeMoney(-5000, 'パチンコ負け');
+        if (!dead) finishEvent();
+      }
+    }
+
+    // ショップマス
+    function buySpecialDice(type) {
+      if (state.money < 5000) return;
+      if (type === 'low') state.diceLow++;
+      if (type === 'high') state.diceHigh++;
+
+      const label = type === 'low' ? '1,2,3サイコロ' : '4,5,6サイコロ';
+      const dead = changeMoney(-5000, `${label}購入`);
+      setCharacter('happy', `「${label}をゲット！ここぞの勝負で切り札にするぞ！」`);
+      setStageDisplay({
+        tag: '購入完了！',
+        tagClass: 'bg-indigo-100 text-indigo-700',
+        rollInfo: 'アイテム獲得',
+        title: `${label}を手に入れた！`,
+        desc: '移動にもイベント判定にも使える強力な武器だ！',
+        resultText: '-5,000円',
+        resultType: 'minus'
+      });
+      if (!dead) finishEvent();
+    }
+
+    function skipShop() {
+      setCharacter('normal', '「今回は買わずに現金を温存しておこう。」');
+      setStageDisplay({
+        tag: 'ショップ退出',
+        tagClass: 'bg-slate-200 text-slate-700',
+        rollInfo: '購入見送り',
+        title: '何も買わずに店を出た！',
+        desc: '現金をしっかり手元に残した。',
+        resultText: '±0円',
+        resultType: 'neutral'
+      });
+      finishEvent();
+    }
+
+    // 競馬マス（モロウ=コハル）
+    let currentKeibaStake = 0;
+
+    function chooseKeibaStake(stake) {
+      if (state.money < stake) return;
+      currentKeibaStake = stake;
+
+      setCharacter('normal', `「モロウ=コハルに${stake.toLocaleString()}円単勝勝負！行けーー！！」`);
+      setStageDisplay({
+        tag: 'レース発走！',
+        tagClass: 'bg-emerald-100 text-emerald-700',
+        rollInfo: `賭け金: ${stake.toLocaleString()}円`,
+        title: '最終直線！モロウ=コハル伸びるか！？',
+        desc: '<b>1,4→0倍 / 2,5→1倍(返還) / 3→2倍 / 6→3倍</b>',
+        actionsHTML: buildEventDiceButtons('resolveKeiba')
+      });
+    }
+
+    function skipKeiba() {
+      setCharacter('normal', '「今日は観戦だけにしておこう…！」');
+      setStageDisplay({
+        tag: '競馬見送り',
+        tagClass: 'bg-slate-200 text-slate-700',
+        rollInfo: '賭けずに観戦',
+        title: 'レースを見送った！',
+        desc: '無理な勝負は避けて資金をキープ。',
+        resultText: '±0円',
+        resultType: 'neutral'
+      });
+      finishEvent();
+    }
+
+    function resolveKeiba(mode) {
+      consumeEventDice(mode);
+      const roll = rollDie(mode);
+      const stake = currentKeibaStake;
+
+      let mult = 0;
+      if (roll === 2 || roll === 5) mult = 1;
+      else if (roll === 3) mult = 2;
+      else if (roll === 6) mult = 3;
+
+      const netDelta = stake * (mult - 1);
+
+      if (mult === 3) {
+        setCharacter('happy', '「モロウ=コハル1着激走！！3倍的中きたーー！！」');
+        setStageDisplay({
+          tag: '3倍大的中！！',
+          tagClass: 'bg-emerald-100 text-emerald-800',
+          rollInfo: `判定出目:「${roll}」(3倍)`,
+          title: '完璧な差し切り勝ち！！',
+          desc: `${stake.toLocaleString()}円が3倍になって返ってきた！`,
+          resultText: `+${netDelta.toLocaleString()}円`,
+          resultType: 'plus'
+        });
+        changeMoney(netDelta, '競馬3倍的中');
+        finishEvent();
+      } else if (mult === 2) {
+        setCharacter('happy', '「よしっ2倍的中！モロウ=コハルありがとう！！」');
+        setStageDisplay({
+          tag: '2倍的中！',
+          tagClass: 'bg-emerald-100 text-emerald-700',
+          rollInfo: `判定出目:「${roll}」(2倍)`,
+          title: '見事なレースで配当2倍！',
+          desc: '遠征資金が大きく前進した！',
+          resultText: `+${netDelta.toLocaleString()}円`,
+          resultType: 'plus'
+        });
+        changeMoney(netDelta, '競馬2倍的中');
+        finishEvent();
+      } else if (mult === 1) {
+        setCharacter('normal', '「1倍返還！マイナスにならなかっただけ良しとしよう！」');
+        setStageDisplay({
+          tag: '1倍返還',
+          tagClass: 'bg-slate-200 text-slate-700',
+          rollInfo: `判定出目:「${roll}」(1倍)`,
+          title: '元本そのまま返還！',
+          desc: 'スリルだけ味わってプラスマイナスゼロ。',
+          resultText: '±0円',
+          resultType: 'neutral'
+        });
+        finishEvent();
+      } else {
+        setCharacter('panic', '「モロウ=コハル沈んだ…賭け金が溶けた…」');
+        setStageDisplay({
+          tag: '馬券ハズレ…',
+          tagClass: 'bg-rose-100 text-rose-700',
+          rollInfo: `判定出目:「${roll}」(0倍)`,
+          title: '惜しくも着外で0倍…！',
+          desc: `${stake.toLocaleString()}円が消えてしまった…。`,
+          resultText: `-${stake.toLocaleString()}円`,
+          resultType: 'minus'
+        });
+        const dead = changeMoney(-stake, '競馬ハズレ');
+        if (!dead) finishEvent();
+      }
+    }
+
+    // ==============================
+    // 9. 100マスゴール到達＆クリア判定
+    // ==============================
+    function handleGoalArrival(step) {
+      if (state.busBought) {
+        setCharacter('happy', '「100マスゴール到達！！1ヶ月やり切ったぞ！！」');
+        setStageDisplay({
+          tag: 'GOAL!',
+          tagClass: 'bg-amber-100 text-amber-800',
+          rollInfo: `出目「${step}」でゴール到達`,
+          title: '100マスゴールに到達した！',
+          desc: '高速バスは確保済み！いよいよ最終資金チェック！',
+          resultText: `${state.money.toLocaleString()}円`,
+          resultType: state.money >= GOAL_MONEY ? 'plus' : 'minus'
+        });
+        setTimeout(() => evaluateGoal(), 900);
+        return;
+      }
+
+      // バス未購入の場合：ゴール時価格12,000円で買えるか？
+      if (state.money >= 12000) {
+        state.isBusy = true;
+        updateHUD();
+        setCharacter('panic', '「ゴールしたけど高速バス買ってない！今なら12,000円で買えるぞ！」');
+        setStageDisplay({
+          tag: 'GOAL（バス未購入）',
+          tagClass: 'bg-amber-100 text-amber-800',
+          rollInfo: `出目「${step}」でゴール到達`,
+          title: '100マスゴールに到達した！',
+          desc: '高速バスが未購入！ゴール時価格<b>12,000円</b>で購入して遠征へ向かう？',
+          actionsHTML: `
+            <button onclick="buyBus()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-sm">
+              🚌 12,000円でバスを買って判定へ！
+            </button>
+            <button onclick="evaluateGoal()" class="w-full py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-extrabold text-xs">
+              買わずに終了する
+            </button>
+          `
+        });
+      } else {
+        setCharacter('sad', '「ゴールしたのにバス代12,000円すら足りない…」');
+        setStageDisplay({
+          tag: 'GOAL（バス購入不可）',
+          tagClass: 'bg-rose-100 text-rose-700',
+          rollInfo: `出目「${step}」でゴール到達`,
+          title: '100マスゴールに到達した！',
+          desc: '高速バス未購入のまま資金が12,000円未満で終了…。',
+          resultText: `${state.money.toLocaleString()}円`,
+          resultType: 'minus'
+        });
+        setTimeout(() => evaluateGoal(), 1000);
+      }
+    }
+
+    function evaluateGoal() {
+      state.isGameOver = true;
+      state.isBusy = false;
+      updateHUD();
+
+      if (state.busBought && state.money >= GOAL_MONEY) {
+        showResult('clear');
+      } else {
+        showResult('shortage');
+      }
+    }
+
+    // ==============================
+    // 10. リザルト画面生成＆シェアコピー
+    // ==============================
+    let latestShareText = '';
+
+    function showResult(outcome) {
+      const modal = document.getElementById('result-modal');
+      const badge = document.getElementById('res-badge');
+      const title = document.getElementById('res-title');
+      const subtitle = document.getElementById('res-subtitle');
+      const avatar = document.getElementById('res-avatar');
+      const rankTitle = document.getElementById('res-rank-title');
+      const comment = document.getElementById('res-comment');
+
+      let mood = 'normal';
+      let rank = '';
+      let statusLabel = '';
+
+      if (outcome === 'clear') {
+        mood = 'happy';
+        statusLabel = '遠征成功🎉';
+        badge.textContent = 'MISSION CLEAR!!';
+        badge.className = 'inline-block text-xs font-black px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 mb-1';
+        title.textContent = '祝・東京遠征決定！！';
+        subtitle.textContent = 'バスも4万円も確保！推しに会いに行けるぞ！';
+        comment.textContent = '「よっしゃあ！！最高の1ヶ月だった！東京行ってきます！」';
+
+        if (state.money >= 70000) rank = '豪遊できる遠征王';
+        else if (state.money >= 50000) rank = '余裕の遠征マスター';
+        else rank = 'ギリギリ生還の遠征チャレンジャー';
+      } else if (outcome === 'bankrupt') {
+        mood = 'gameover';
+        statusLabel = '0円破産💀';
+        badge.textContent = 'GAME OVER';
+        badge.className = 'inline-block text-xs font-black px-3 py-1 rounded-full bg-rose-100 text-rose-800 mb-1';
+        title.textContent = '所持金0円で破産終了…';
+        subtitle.textContent = '遠征どころか今月の生活すら終わってしまった…。';
+        comment.textContent = '「お金の使い方は計画的に…来月こそリベンジする…」';
+        rank = '欲望に負けた破産大学生';
+      } else {
+        mood = 'sad';
+        statusLabel = '予算不足😭';
+        badge.textContent = 'CHALLENGE FAILED';
+        badge.className = 'inline-block text-xs font-black px-3 py-1 rounded-full bg-amber-100 text-amber-800 mb-1';
+        title.textContent = '1ヶ月終了…涙の在宅待機';
+        subtitle.textContent = !state.busBought
+          ? '高速バスを確保できず東京へ行けなかった…'
+          : '目標の40,000円に届かず遠征断念…';
+        comment.textContent = '「あと少しだったのに…次はもっと攻めて稼ぐぞ…！」';
+        rank = 'あと一歩届かなかった在宅勢';
+      }
+
+      avatar.innerHTML = getKankanSVG(mood);
+      rankTitle.textContent = rank;
+
+      document.getElementById('res-money').textContent = `${state.money.toLocaleString()}円`;
+      document.getElementById('res-turns').textContent = `${state.turn}日目 (${state.pos}マス)`;
+      document.getElementById('res-max-gain').textContent = state.maxGain.label;
+      document.getElementById('res-max-loss').textContent = state.maxLoss.label;
+      document.getElementById('copy-btn-text').textContent = '戦績をコピーしてシェア';
+
+      latestShareText = [
+        `【かんかんの東京遠征1ヶ月チャレンジ】`,
+        `結果: ${statusLabel}（${rank}）`,
+        `最終所持金: ${state.money.toLocaleString()}円 / ${state.turn}日目(${state.pos}マス)`,
+        `バス確保: ${state.busBought ? '済' : '未購入'}`,
+        `最大プラス: ${state.maxGain.label}`,
+        `最大出費: ${state.maxLoss.label}`
+      ].join('\n');
+
+      modal.classList.remove('hidden');
+    }
+
+    function copyResultText() {
+      if (!latestShareText) return;
+      navigator.clipboard.writeText(latestShareText).then(() => {
+        document.getElementById('copy-btn-text').textContent = 'コピーしました！✓';
+      }).catch(() => {
+        document.getElementById('copy-btn-text').textContent = 'コピー完了！✓';
+      });
+    }
+
+    // ゲーム開始
+    initGame();
+  </script>
+</body>
+</html>
